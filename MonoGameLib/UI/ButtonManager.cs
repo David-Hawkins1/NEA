@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Gum;
 using Gum.Forms.DefaultVisuals.V3;
@@ -20,20 +19,23 @@ public class ButtonManager
         Texture2D hoverTexture,
         int yPosition,
         Action onClick,
-        int width = 300,
-        int height = 116)
+        int width = 520,
+        int height = 200)
     {
+        // Tighter hitbox around the inner ornate frame (ignores outer transparent/glow padding)
+        int hitboxWidth = (int)(width * 0.78f);
+        int hitboxHeight = (int)(height * 0.56f);
+
         Button button = new Button();
 
-        button.Width = width;
-        button.Height = height;
+        button.Width = hitboxWidth;
+        button.Height = hitboxHeight;
 
         button.Anchor(Gum.Wireframe.Anchor.Center);
         button.X = 0;
         button.Y = yPosition;
 
         ButtonVisual visual = (ButtonVisual)button.Visual;
-
         visual.Background.Visible = false;
         visual.TextInstance.Visible = false;
 
@@ -41,25 +43,35 @@ public class ButtonManager
 
         panel.AddChild(button);
 
-        Rectangle bounds = new Rectangle(
-            (Core.VirtualWidth - width) / 2,
-            (Core.VirtualHeight / 2) + yPosition - (height / 2),
+        int centerX = Core.VirtualWidth / 2;
+        int centerY = (Core.VirtualHeight / 2) + yPosition;
+
+        Rectangle visualBounds = new Rectangle(
+            centerX - width / 2,
+            centerY - height / 2,
             width,
             height
+        );
+
+        Rectangle hitboxBounds = new Rectangle(
+            centerX - hitboxWidth / 2,
+            centerY - hitboxHeight / 2,
+            hitboxWidth,
+            hitboxHeight
         );
 
         _buttons.Add(new ImageButton(
             button,
             normalTexture,
             hoverTexture,
-            bounds
+            visualBounds,
+            hitboxBounds
         ));
     }
 
     public void Draw(SpriteBatch spriteBatch)
     {
         MouseState mouse = Mouse.GetState();
-
         Rectangle viewport = Core.Viewport;
 
         if (viewport.Width <= 0 || viewport.Height <= 0)
