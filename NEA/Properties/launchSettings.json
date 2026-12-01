@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Run Game (dotnet)": {
+      "commandName": "Executable",
+      "executablePath": "dotnet",
+      "commandLineArgs": "NEA.dll",
+      "workingDirectory": "$(ProjectDir)bin\\Debug\\net8.0"
+    }
+  }
+}

@@ -47,7 +47,7 @@ public class StartScene : Scene
         _exitHover =
             Content.Load<Texture2D>("Images/Buttons/Exit_Hover");
 
-        GumService.Default.Root.Children.Clear();
+        Gum.GumService.Default.Root.Children.Clear();
 
         Panel menuPanel = new Panel();
         menuPanel.Dock(Gum.Wireframe.Dock.Fill);
@@ -55,35 +55,14 @@ public class StartScene : Scene
 
         _buttonManager = new ButtonManager();
 
-        // Start Game
-        _buttonManager.AddButton(
-            menuPanel,
-            _startNormal,
-            _startHover,
-            160,
-            () => Core.ChangeScene(new GameScene()),
-            width: 300
-        );
+        // Start Game (Y = 500)
+        _buttonManager.AddButton(menuPanel, _startNormal, _startHover, 150, () => Core.ChangeScene(new GameScene()), width: 520, height: 200);
 
-        // Settings
-        _buttonManager.AddButton(
-            menuPanel,
-            _settingsNormal,
-            _settingsHover,
-            300,
-            () => { },
-            width: 300
-        );
+        // Settings (Y = 625)
+        _buttonManager.AddButton(menuPanel, _settingsNormal, _settingsHover, 275, () => { }, width: 520, height: 200);
 
-        // Exit
-        _buttonManager.AddButton(
-            menuPanel,
-            _exitNormal,
-            _exitHover,
-            440,
-            () => Core.Instance.Exit(),
-            width: 300
-        );
+        // Exit (Y = 750)
+        _buttonManager.AddButton(menuPanel, _exitNormal, _exitHover, 400, () => Core.Instance.Exit(), width: 520, height: 200);
     }
 
     public override void Update(GameTime gameTime)
@@ -103,7 +82,7 @@ public class StartScene : Scene
     public override void Draw(GameTime gameTime)
     {
         Core.SpriteBatch.Begin(
-            samplerState: SamplerState.PointClamp
+            samplerState: SamplerState.LinearClamp
         );
 
         Core.SpriteBatch.Draw(
@@ -126,7 +105,7 @@ public class StartScene : Scene
 
     public override void Dispose()
     {
-        GumService.Default.Root.Children.Clear();
+        Gum.GumService.Default.Root.Children.Clear();
 
         _buttonManager?.Clear();
 
