@@ -20,7 +20,7 @@ public class PlayerController
     private const float TurnAcceleration = 6000f;
     private const float GroundDeceleration = 2000f;
     private const float AirDeceleration = 500f;
-    private const float JumpForce = 950f;
+    private const float JumpForce = 1200f;
 
     // Jump timing
     private const float CoyoteTime = 0.075f;
@@ -31,6 +31,9 @@ public class PlayerController
 
     private bool _wasGrounded;
     private bool _jumpAvailable = true;
+
+    private bool _isJumping = false;
+    private const float JumpCutMultiplier = 0.45f;
 
     // Dash variables
     private const float DashDuration = 0.15f;
@@ -70,6 +73,7 @@ public class PlayerController
         
     }
 
+
     private void HandleJump()
     {
         var keyboard = _input.Keyboard;
@@ -77,43 +81,61 @@ public class PlayerController
 
         bool isGrounded = rb.IsGrounded;
 
-        // Start the buffer only when Space is newly pressed.
+        // Detect when Space is pressed.
         if (keyboard.WasKeyJustPressed(Keys.Space))
         {
             _jumpBufferRemaining = JumpBufferTime;
         }
 
-        // Detect landing: restore the jump only on the
-        // transition from airborne to grounded.
+        // Variable jump height:
+        // Cut upward momentum when Space is released.
+        if (keyboard.WasKeyJustReleased(Keys.Space) &&
+            _isJumping &&
+            rb.Velocity.Y < 0 &&
+            !_isDashing)
+        {
+            rb.Velocity = new Vector2(
+                rb.Velocity.X,
+                rb.Velocity.Y * 0.45f
+            );
+
+            _isJumping = false;
+        }
+
+        // Detect landing.
         if (isGrounded && !_wasGrounded)
         {
             _jumpAvailable = true;
+            _isJumping = false;
+
         }
 
-        // Start coyote time when leaving the ground,
-        // provided the player hasn't already jumped.
+        // Start coyote time when leaving the ground.
         if (!isGrounded && _wasGrounded && _jumpAvailable)
         {
             _coyoteRemaining = CoyoteTime;
         }
 
-        // Jump only while the buffer is active and
-        // a ground jump or coyote jump is available.
+        // Perform jump if available.
         if (_jumpBufferRemaining > 0f &&
             _jumpAvailable &&
             (isGrounded || _coyoteRemaining > 0f))
         {
             rb.Velocity = new Vector2(
                 rb.Velocity.X,
-                -JumpForce);
+                -JumpForce
+            );
 
+            _isJumping = true;
             _jumpAvailable = false;
             _jumpBufferRemaining = 0f;
             _coyoteRemaining = 0f;
         }
 
+        // Remember grounded state for next frame.
         _wasGrounded = isGrounded;
     }
+
 
     private void HandleMovement(float deltaTime)
     {

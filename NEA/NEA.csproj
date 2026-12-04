@@ -11,6 +11,14 @@
     <ApplicationIcon>Icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="FSM\Player\**" />
+    <EmbeddedResource Remove="FSM\Player\**" />
+    <None Remove="FSM\Player\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Scenes\TilemapTestScene.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Remove="Icon.ico" />
     <None Remove="Icon.bmp" />
   </ItemGroup>
@@ -31,8 +39,13 @@
     <ProjectReference Include="..\MonoGameLib\MonoGameLibrary.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="FSM\Player\" />
+    <Folder Include="FSM\" />
     <Folder Include="Properties\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="Content\Maps\TestMap.tmj">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <Target Name="RestoreDotnetTools" BeforeTargets="CollectPackageReferences">
     <Message Text="Restoring dotnet tools (this might take a while depending on your internet speed and should only happen upon building your project for the first time, or after upgrading MonoGame, or clearing your nuget cache)" Importance="High" />

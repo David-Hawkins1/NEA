@@ -1,52 +1,117 @@
-﻿
+﻿using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using MonoGameLibrary;
 using MonoGameLibrary.Graphics;
+using MonoGameLibrary.Physics;
 using MonoGameLibrary.Scenes;
+using NEA.Controllers;
 
 namespace NEA.Scenes;
 
 public class TilemapTestScene : Scene
 {
     private Tilemap _tilemap;
+    private PhysicsWorld _physicsWorld;
+    private PhysicsObject _player;
+    private List<PhysicsObject> _platforms;
+    private PlayerController _playerController;
 
     public override void LoadContent()
     {
-        // Load the dungeon tileset image
-        Texture2D texture =
-            Content.Load<Texture2D>("Tiles/DungeonTileset");
+        // Clear any leftover Gum UI elements from StartScene
+        Gum.GumService.Default.Root.Children.Clear();
 
-        // Create a region covering the entire image
-        TextureRegion region = new TextureRegion(
-            texture, 0, 0, 240, 288
+        _tilemap = Tilemap.FromTiledJson(
+            Content,
+            "Tiles/DungeonTileset",
+            "Content/Maps/TestMap.tmj",
+            scale: 3.0f
         );
+    }
 
-        // Split it into 16x16 tiles
-        Tileset tileset = new Tileset(region, 16, 16);
+    public override void Initialize()
+    {
+        // Calls LoadContent() first so _tilemap is ready
+        base.Initialize();
 
-        // Create the tilemap
-        _tilemap = new Tilemap(tileset, 15, 18);
+        _physicsWorld = new PhysicsWorld();
+        _platforms = new List<PhysicsObject>();
 
-        // Display every tile in its original position
-        for (int i = 0; i < tileset.Count; i++)
+        // Offset Y by half the player's height (16) because PhysicsObject uses center coordinates
+        _player = new PhysicsObject(
+            new Vector2(_tilemap.PlayerSpawn.X, _tilemap.PlayerSpawn.Y - 16),
+            32,
+            32
+        );
+        _playerController = new PlayerController(_player, Core.Input);
+        _physicsWorld.Add(_player);
+
+        // Pass rect.Center so each PhysicsObject's center-origin Bounds align with Tiled's rectangles
+        foreach (Rectangle rect in _tilemap.Colliders)
         {
-            _tilemap.SetTile(i, i);
+            AddPlatform(
+                new Vector2(rect.Center.X, rect.Center.Y),
+                rect.Width,
+                rect.Height
+            );
+        }
+    }
+
+    private void AddPlatform(
+        Vector2 position,
+        float width,
+        float height)
+    {
+        PhysicsObject platform =
+            new PhysicsObject(position, width, height)
+            {
+                Rigidbody =
+                {
+                    IsKinematic = true
+                }
+            };
+
+        _platforms.Add(platform);
+        _physicsWorld.AddCollider(platform.Bounds);
+    }
+
+    public override void Update(GameTime gameTime)
+    {
+        if (Core.Input.Keyboard.WasKeyJustPressed(Keys.Escape))
+        {
+            Core.ChangeScene(new StartScene());
+            return;
         }
 
-        // Double the tile size
-        _tilemap.Scale = new Vector2(2, 2);
+        _playerController.Update(gameTime);
+        _physicsWorld.Step(gameTime);
+
+        base.Update(gameTime);
     }
 
     public override void Draw(GameTime gameTime)
     {
-        Core.SpriteBatch.Begin();
+        Core.SpriteBatch.Begin(samplerState: SamplerState.PointClamp);
 
         _tilemap.Draw(Core.SpriteBatch);
+
+        Core.SpriteBatch.Draw(
+            Core.Pixel,
+            _player.Bounds,
+            Color.Red
+        );
 
         Core.SpriteBatch.End();
 
         base.Draw(gameTime);
     }
-}
 
+    public override void Dispose()
+    {
+        Gum.GumService.Default.Root.Children.Clear();
+
+        base.Dispose();
+    }
+}
