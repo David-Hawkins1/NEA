@@ -55,13 +55,13 @@ public class StartScene : Scene
 
         _buttonManager = new ButtonManager();
 
-        // Start Game (Y = 500)
+        // Start Game
         _buttonManager.AddButton(menuPanel, _startNormal, _startHover, 150, () => Core.ChangeScene(new GameScene()), width: 520, height: 200);
 
-        // Settings (Y = 625)
+        // Settings
         _buttonManager.AddButton(menuPanel, _settingsNormal, _settingsHover, 275, () => { }, width: 520, height: 200);
 
-        // Exit (Y = 750)
+        // Exit
         _buttonManager.AddButton(menuPanel, _exitNormal, _exitHover, 400, () => Core.Instance.Exit(), width: 520, height: 200);
     }
 
@@ -70,10 +70,6 @@ public class StartScene : Scene
         if (Core.Input.Keyboard.WasKeyJustPressed(Keys.Enter))
         {
             Core.ChangeScene(new GameScene());
-        }
-        else if (Core.Input.Keyboard.WasKeyJustPressed(Keys.F2))
-        {
-            Core.ChangeScene(new TilemapTestScene());
         }
 
         base.Update(gameTime);

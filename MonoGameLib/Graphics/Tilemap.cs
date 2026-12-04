@@ -1,7 +1,7 @@
-﻿using System;
+﻿using System.Collections.Generic;
 using System.IO;
-using System.Xml;
-using System.Xml.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -20,6 +20,9 @@ public class Tilemap
     public float TileWidth => _tileset.TileWidth * Scale.X;
     public float TileHeight => _tileset.TileHeight * Scale.Y;
 
+    public List<Rectangle> Colliders { get; } = new();
+    public Vector2 PlayerSpawn { get; private set; }
+
     public Tilemap(Tileset tileset, int columns, int rows)
     {
         _tileset = tileset;
@@ -30,34 +33,19 @@ public class Tilemap
         _tiles = new int[Count];
     }
 
-    public void SetTile(int index, int tilesetID)
-    {
-        _tiles[index] = tilesetID;
-    }
+    public void SetTile(int index, int tilesetID) => _tiles[index] = tilesetID;
 
-    public void SetTile(int column, int row, int tilesetID)
-    {
-        int index = row * Columns + column;
-        SetTile(index, tilesetID);
-    }
-
-    public TextureRegion GetTile(int index)
-    {
-        return _tileset.GetTile(_tiles[index]);
-    }
-
-    public TextureRegion GetTile(int column, int row)
-    {
-        int index = row * Columns + column;
-        return GetTile(index);
-    }
+    public void SetTile(int column, int row, int tilesetID) => SetTile(row * Columns + column, tilesetID);
 
     public void Draw(SpriteBatch spriteBatch)
     {
         for (int i = 0; i < Count; i++)
         {
-            int tilesetIndex = _tiles[i];
-            TextureRegion tile = _tileset.GetTile(tilesetIndex);
+            int tilesetID = _tiles[i];
+            if (tilesetID == 0) continue; // 0 in Tiled means empty space
+
+            // Tiled IDs start at 1, while Tileset._tiles starts at 0
+            TextureRegion tile = _tileset.GetTile(tilesetID - 1);
 
             int x = i % Columns;
             int y = i / Columns;
@@ -66,70 +54,80 @@ public class Tilemap
             tile.Draw(spriteBatch, position, Color.White, 0.0f, Vector2.Zero, Scale, SpriteEffects.None, 1.0f);
         }
     }
-    public static Tilemap FromFile(ContentManager content, string filename)
+
+    public static Tilemap FromTiledJson(ContentManager content, string tilesetAssetPath, string jsonFilePath, float scale = 3.0f)
     {
-        string filePath = Path.Combine(content.RootDirectory, filename);
+        string json = File.ReadAllText(jsonFilePath);
+        var mapData = JsonSerializer.Deserialize<TiledMapData>(json);
 
-        using (Stream stream = TitleContainer.OpenStream(filePath))
+        Texture2D texture = content.Load<Texture2D>(tilesetAssetPath);
+        TextureRegion fullRegion = new TextureRegion(texture, 0, 0, texture.Width, texture.Height);
+        Tileset tileset = new Tileset(fullRegion, mapData.TileWidth, mapData.TileHeight);
+
+        Tilemap tilemap = new Tilemap(tileset, mapData.Width, mapData.Height)
         {
-            using (XmlReader reader = XmlReader.Create(stream))
+            Scale = new Vector2(scale, scale)
+        };
+
+        foreach (var layer in mapData.Layers)
+        {
+            if (layer.Name == "Tiles" && layer.Data != null)
             {
-                XDocument doc = XDocument.Load(reader);
-                XElement root = doc.Root;
-                XElement tilesetElement = root.Element("Tileset");
-
-                string regionAttribute = tilesetElement.Attribute("region").Value;
-                string[] split = regionAttribute.Split(" ", StringSplitOptions.RemoveEmptyEntries);
-                int x = int.Parse(split[0]);
-                int y = int.Parse(split[1]);
-                int width = int.Parse(split[2]);
-                int height = int.Parse(split[3]);
-
-                int tileWidth = int.Parse(tilesetElement.Attribute("tileWidth").Value);
-                int tileHeight = int.Parse(tilesetElement.Attribute("tileHeight").Value);
-                string contentPath = tilesetElement.Value;
-
-                // Load the texture 2d at the content path
-                Texture2D texture = content.Load<Texture2D>(contentPath);
-
-                // Create the texture region from the texture
-                TextureRegion textureRegion = new TextureRegion(texture, x, y, width, height);
-
-                // Create the tileset using the texture region
-                Tileset tileset = new Tileset(textureRegion, tileWidth, tileHeight);
-                XElement tilesElement = root.Element("Tiles");
-
-                // Split the value of the tiles data into rows by splitting on
-                // the new line character
-                string[] rows = tilesElement.Value.Trim().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-
-                // Split the value of the first row to determine the total number of columns
-                int columnCount = rows[0].Split(" ", StringSplitOptions.RemoveEmptyEntries).Length;
-
-                // Create the tilemap
-                Tilemap tilemap = new Tilemap(tileset, columnCount, rows.Length);
-
-                // Process each row
-                for (int row = 0; row < rows.Length; row++)
+                for (int i = 0; i < layer.Data.Length; i++)
                 {
-                    // Split the row into individual columns
-                    string[] columns = rows[row].Trim().Split(" ", StringSplitOptions.RemoveEmptyEntries);
-
-                    // Process each column of the current row
-                    for (int column = 0; column < columnCount; column++)
+                    tilemap.SetTile(i, layer.Data[i]);
+                }
+            }
+            else if (layer.Name == "Platform" && layer.Objects != null)
+            {
+                foreach (var obj in layer.Objects)
+                {
+                    tilemap.Colliders.Add(new Rectangle(
+                        (int)(obj.X * scale),
+                        (int)(obj.Y * scale),
+                        (int)(obj.Width * scale),
+                        (int)(obj.Height * scale)
+                    ));
+                }
+            }
+            else if (layer.Name == "Key" && layer.Objects != null)
+            {
+                foreach (var obj in layer.Objects)
+                {
+                    if (obj.Name == "Spawn")
                     {
-                        // Get the tileset index for this location
-                        int tilesetIndex = int.Parse(columns[column]);
-
-                        // Add that region to the tilemap at the row and column location
-                        tilemap.SetTile(column, row, tilesetIndex);
+                        tilemap.PlayerSpawn = new Vector2(obj.X * scale, obj.Y * scale);
                     }
                 }
-
-                return tilemap;
             }
         }
+
+        return tilemap;
     }
 
+    private class TiledMapData
+    {
+        [JsonPropertyName("width")] public int Width { get; set; }
+        [JsonPropertyName("height")] public int Height { get; set; }
+        [JsonPropertyName("tilewidth")] public int TileWidth { get; set; }
+        [JsonPropertyName("tileheight")] public int TileHeight { get; set; }
+        [JsonPropertyName("layers")] public List<TiledLayerData> Layers { get; set; }
+    }
+
+    private class TiledLayerData
+    {
+        [JsonPropertyName("name")] public string Name { get; set; }
+        [JsonPropertyName("data")] public int[] Data { get; set; }
+        [JsonPropertyName("objects")] public List<TiledObjectData> Objects { get; set; }
+    }
+
+    private class TiledObjectData
+    {
+        [JsonPropertyName("name")] public string Name { get; set; }
+        [JsonPropertyName("x")] public float X { get; set; }
+        [JsonPropertyName("y")] public float Y { get; set; }
+        [JsonPropertyName("width")] public float Width { get; set; }
+        [JsonPropertyName("height")] public float Height { get; set; }
+    }
 }
 
