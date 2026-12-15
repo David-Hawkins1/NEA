@@ -50,6 +50,7 @@ public class GameScene : Scene
         _playerController = new PlayerController(_player, Core.Input);
         _flowerController = new FlowerController(_playerController, _player);
         _flowerController.AttachToPlayer();
+        _physicsWorld.Add(_flowerController.Flower);
         _connectionController = new ConnectionController(
             _playerController,
             _flowerController

@@ -5,14 +5,16 @@ using MonoGameLibrary.StateMachine;
 using NEA.FSM.FlowerStates;
 
 namespace NEA.Controllers;
+
 public class FlowerController
 {
-    private Vector2 _position;
     private readonly PlayerController _playerController;
     private readonly PhysicsObject _player;
-    
+
     private StateMachine _stateMachine;
-    public PhysicsObject _flower { get; private set; }
+
+    // The flower's physics object.
+    public PhysicsObject Flower { get; private set; }
 
     private const int FlowerSize = 12;
     private const float HipOffset = 20f;
@@ -24,30 +26,33 @@ public class FlowerController
         _playerController = playerController;
         _player = player;
 
-        // Initial flower position (temporary).
-        _position = new Vector2(
-            _player.Bounds.Center.X - HipOffset,
-            _player.Bounds.Center.Y
+        // Create the flower at the player's initial position.
+        Flower = new PhysicsObject(
+            new Vector2(
+                _player.Bounds.Center.X - HipOffset,
+                _player.Bounds.Center.Y
+            ),
+            FlowerSize,
+            FlowerSize
         );
     }
 
     public void AttachToPlayer()
     {
+        // We'll implement this when we connect the FSM.
     }
 
     public void StartCollection()
     {
-        // For now, immediately attach the flower.
         AttachToPlayer();
     }
+
     public void Update()
     {
-
-
-        // Flower sits on the opposite side to the player facing direction.
+        // Temporary following behaviour.
         float direction = _playerController.FacingRight ? -1f : 1f;
 
-        _position = new Vector2(
+        Flower.Rigidbody.Position = new Vector2(
             _player.Position.X + direction * HipOffset,
             _player.Position.Y
         );
@@ -55,16 +60,9 @@ public class FlowerController
 
     public void Draw(SpriteBatch spriteBatch, Texture2D pixel)
     {
-        Rectangle flowerBounds = new Rectangle(
-            (int)_position.X - FlowerSize / 2,
-            (int)_position.Y - FlowerSize / 2,
-            FlowerSize,
-            FlowerSize
-        );
-
         spriteBatch.Draw(
             pixel,
-            flowerBounds,
+            Flower.Bounds,
             Color.HotPink
         );
     }
