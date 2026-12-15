@@ -39,7 +39,6 @@
     <ProjectReference Include="..\MonoGameLib\MonoGameLibrary.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="FSM\" />
     <Folder Include="Properties\" />
   </ItemGroup>
   <ItemGroup>

@@ -22,7 +22,7 @@ public class PlayerController
     private const float AirDeceleration = 500f;
     private const float JumpForce = 1200f;
 
-    // Jump timing
+    // Jump timers
     private const float CoyoteTime = 0.075f;
     private const float JumpBufferTime = 0.08f;
 
@@ -40,12 +40,25 @@ public class PlayerController
     private const float DashSpeed = 1200f;
     private float _dashRemaining = 0f;
     private bool _isDashing = false;
+    private bool _dashAvailable = true;
     private Direction _LastDir = Direction.East;
+
+    
+    // Game variables
+    public bool HasFlower { get; private set; } = false;
+    public bool FacingRight { get; private set; } = true;
+    public bool IsDashing => _isDashing;
+    public bool IsGrounded => _player.Rigidbody.IsGrounded;
 
     public PlayerController(PhysicsObject player, InputManager input)
     {
         _player = player;
         _input = input;
+    }
+    public void UnlockFlowerAbilities()
+    {
+        HasFlower = true;
+        _dashAvailable = true;
     }
 
     public void Update(GameTime gameTime)
@@ -62,17 +75,21 @@ public class PlayerController
 
         UpdateLastDirection();
 
+        if (_player.Rigidbody.IsGrounded && !_isDashing)
+        {
+            _dashAvailable = true;
+        }
+
         HandleDash(deltaTime);
         HandleJump();
+
         if (_isDashing)
         {
             return;
         }
         
         HandleMovement(deltaTime);
-        
     }
-
 
     private void HandleJump()
     {
@@ -96,7 +113,7 @@ public class PlayerController
         {
             rb.Velocity = new Vector2(
                 rb.Velocity.X,
-                rb.Velocity.Y * 0.45f
+                rb.Velocity.Y * JumpCutMultiplier
             );
 
             _isJumping = false;
@@ -107,7 +124,6 @@ public class PlayerController
         {
             _jumpAvailable = true;
             _isJumping = false;
-
         }
 
         // Start coyote time when leaving the ground.
@@ -136,7 +152,6 @@ public class PlayerController
         _wasGrounded = isGrounded;
     }
 
-
     private void HandleMovement(float deltaTime)
     {
         var keyboard = _input.Keyboard;
@@ -149,6 +164,11 @@ public class PlayerController
 
         if (keyboard.IsKeyDown(Keys.D))
             direction += 1f;
+        
+        if (direction > 0)
+            FacingRight = true;
+        else if (direction < 0)
+            FacingRight = false;
 
         if (direction != 0f)
         {
@@ -173,34 +193,42 @@ public class PlayerController
             MoveTowardsZero(deceleration, deltaTime);
         }
     }
+
     private void HandleDash(float deltaTime)
     {
         var keyboard = _input.Keyboard;
-         if (keyboard.WasKeyJustPressed(Keys.LeftShift) && !_isDashing)
-         {
-            StartDash();
-         }
-        else if (!_isDashing)
+
+        if (_isDashing)
         {
+            _dashRemaining -= deltaTime;
+
+            if (_dashRemaining <= 0f)
+            {
+                EndDash();
+            }
             return;
         }
-        _dashRemaining -= deltaTime;
 
-        if (_dashRemaining <= 0f)
+        if (HasFlower &&
+            _dashAvailable &&
+            keyboard.WasKeyJustPressed(Keys.LeftShift))
         {
-            EndDash();
+            StartDash();
         }
     }
+
     private void StartDash()
     {
         _isDashing = true;
         _dashRemaining = DashDuration;
+        _dashAvailable = false;
         Vector2 dashDirection = DirectionHelper.GetVector(_LastDir);
 
         _player.Rigidbody.IgnoreSpeedLimits = true;
         _player.Rigidbody.UseGravity = false;
         _player.Rigidbody.Velocity = dashDirection * DashSpeed;
     }
+
     private void EndDash()
     {
         _isDashing = false;
@@ -242,6 +270,7 @@ public class PlayerController
             rb.Velocity.X + change,
             rb.Velocity.Y);
     }
+
     private void UpdateLastDirection()
     {
         var keyboard = _input.Keyboard;
@@ -269,4 +298,3 @@ public class PlayerController
         _LastDir = DirectionHelper.GetDirection(direction);
     }
 }
-

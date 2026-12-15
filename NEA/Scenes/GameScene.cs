@@ -17,6 +17,8 @@ public class GameScene : Scene
     private PhysicsObject _player;
     private List<PhysicsObject> _platforms;
     private PlayerController _playerController;
+    private FlowerController _flowerController;
+    private ConnectionController _connectionController;
 
     public override void LoadContent()
     {
@@ -46,6 +48,12 @@ public class GameScene : Scene
             32
         );
         _playerController = new PlayerController(_player, Core.Input);
+        _flowerController = new FlowerController(_playerController, _player);
+        _flowerController.AttachToPlayer();
+        _connectionController = new ConnectionController(
+            _playerController,
+            _flowerController
+        );
         _physicsWorld.Add(_player);
 
         // Pass rect.Center so each PhysicsObject's center-origin Bounds align with Tiled's rectangles
@@ -86,6 +94,7 @@ public class GameScene : Scene
         }
 
         _playerController.Update(gameTime);
+        _flowerController.Update();
         _physicsWorld.Step(gameTime);
 
         base.Update(gameTime);
@@ -102,7 +111,8 @@ public class GameScene : Scene
             _player.Bounds,
             Color.Red
         );
-
+        
+        _flowerController.Draw(Core.SpriteBatch, Core.Pixel);
         Core.SpriteBatch.End();
 
         base.Draw(gameTime);
