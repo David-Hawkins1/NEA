@@ -26,25 +26,22 @@ namespace NEA.FSM.FlowerStates
 
         public void Enter()
         {
+            _flower.PlayerController.HasFlower = true;
+            _flower.PlayerController.OnAirDash += _flower.TryDetach;
+
             _flowerObj.Rigidbody.IsKinematic = true;
+            _flowerObj.Rigidbody.UseGravity = false;
             _flowerObj.Rigidbody.SetVelocity(Vector2.Zero);
         }
 
         public void Update(GameTime gameTime)
         {
             _flowerObj.Rigidbody.Position = _flower.GetAttachPosition();
-
-            // Only detach if the player dashes while airborne
-            if (_flower.PlayerController.IsDashing && !_flower.Player.Rigidbody.IsGrounded)
-            {
-                _flower.StateMachine.ChangeState(_flower.DetachedState);
-            }
         }
 
         public void Exit()
         {
-            _flowerObj.Rigidbody.Velocity = Vector2.Zero;
-            
+            _flower.PlayerController.OnAirDash -= _flower.TryDetach;
         }
     }
 }

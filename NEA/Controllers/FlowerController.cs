@@ -44,14 +44,14 @@ public class FlowerController
         StateMachine = new StateMachine();
         WorldState = new WorldState(this);
         AttachedState = new AttachedState(this, Flower);
-        DetachedState = new DetachedState(this, Flower);
-        ReturningState = new ReturningState(this, Flower);
+        DetachedState = new DetachedState(this);
+        ReturningState = new ReturningState(this);
 
         StateMachine.ChangeState(WorldState);
     }
     public void TryDetach()
     {
-        if (StateMachine.CurrentState is AttachedState && !Player.Rigidbody.IsGrounded)
+        if (IsAttached && !PlayerController.IsGrounded)
         {
             StateMachine.ChangeState(DetachedState);
         }
