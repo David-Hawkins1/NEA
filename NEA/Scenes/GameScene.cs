@@ -18,7 +18,6 @@ public class GameScene : Scene
     private List<PhysicsObject> _platforms;
     private PlayerController _playerController;
     private FlowerController _flowerController;
-    private ConnectionController _connectionController;
 
     public override void LoadContent()
     {
@@ -48,13 +47,15 @@ public class GameScene : Scene
             32
         );
         _playerController = new PlayerController(_player, Core.Input);
-        _flowerController = new FlowerController(_playerController, _player);
-        _flowerController.AttachToPlayer();
-        _physicsWorld.Add(_flowerController.Flower);
-        _connectionController = new ConnectionController(
+        float floorTopY = 1000f; // Replace with your floor's actual top Y coordinate
+        Vector2 flowerStartPosition = new Vector2(_player.Position.X + 80f, floorTopY - 12);
+
+        _flowerController = new FlowerController(
             _playerController,
-            _flowerController
+            _player,
+            flowerStartPosition
         );
+        _physicsWorld.Add(_flowerController.Flower);
         _physicsWorld.Add(_player);
 
         // Pass rect.Center so each PhysicsObject's center-origin Bounds align with Tiled's rectangles
@@ -95,7 +96,7 @@ public class GameScene : Scene
         }
 
         _playerController.Update(gameTime);
-        _flowerController.Update();
+        _flowerController.Update(gameTime);
         _physicsWorld.Step(gameTime);
 
         base.Update(gameTime);

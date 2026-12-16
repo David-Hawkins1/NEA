@@ -1,21 +1,47 @@
 using Microsoft.Xna.Framework;
+using MonoGameLibrary.Physics;
 using MonoGameLibrary.StateMachine;
-namespace NEA.FSM.FlowerStates;
+using NEA.Controllers;
 
-public class AttachedState : IState
+namespace NEA.FSM.FlowerStates
 {
-    public void Enter()
+    public class AttachedState : IState
     {
-        
-    }
+        private readonly FlowerController _flower;
+        private readonly PhysicsObject _flowerObj;
+        private readonly Vector2 _attachOffset;
+        private readonly float _followStiffness;
 
-    public void Update(GameTime gameTime)
-    {
-        
-    }
+        public AttachedState(
+            FlowerController flower,
+            PhysicsObject flowerObj,
+            Vector2? attachOffset = null,
+            float followStiffness = 25f)
+        {
+            _flower = flower;
+            _flowerObj = flowerObj;
+            _attachOffset = attachOffset ?? new Vector2(-16f, -16f);
+            _followStiffness = followStiffness;
+        }
 
-    public void Exit()
-    {
-        
+        public void Enter()
+        {
+            _flower.PlayerController.HasFlower = true;
+            _flower.PlayerController.OnAirDash += _flower.TryDetach;
+
+            _flowerObj.Rigidbody.IsKinematic = true;
+            _flowerObj.Rigidbody.UseGravity = false;
+            _flowerObj.Rigidbody.SetVelocity(Vector2.Zero);
+        }
+
+        public void Update(GameTime gameTime)
+        {
+            _flowerObj.Rigidbody.Position = _flower.GetAttachPosition();
+        }
+
+        public void Exit()
+        {
+            _flower.PlayerController.OnAirDash -= _flower.TryDetach;
+        }
     }
 }

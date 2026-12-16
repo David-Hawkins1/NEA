@@ -8,54 +8,67 @@ namespace NEA.Controllers;
 
 public class FlowerController
 {
-    private readonly PlayerController _playerController;
-    private readonly PhysicsObject _player;
+    public readonly PlayerController PlayerController;
+    public readonly PhysicsObject Player;
 
-    private StateMachine _stateMachine;
+    public StateMachine StateMachine { get; private set; }
 
-    // The flower's physics object.
+    public WorldState WorldState { get; private set; }
+    public AttachedState AttachedState { get; private set; }
+    public DetachedState DetachedState { get; private set; }
+    public ReturningState ReturningState { get; private set; }
+
     public PhysicsObject Flower { get; private set; }
+
+    public bool IsAttached => StateMachine.CurrentState is AttachedState;
 
     private const int FlowerSize = 12;
     private const float HipOffset = 20f;
 
     public FlowerController(
         PlayerController playerController,
-        PhysicsObject player)
+        PhysicsObject player,
+        Vector2? worldSpawnPosition = null)
     {
-        _playerController = playerController;
-        _player = player;
+        PlayerController = playerController;
+        Player = player;
 
-        // Create the flower at the player's initial position.
-        Flower = new PhysicsObject(
-            new Vector2(
-                _player.Bounds.Center.X - HipOffset,
-                _player.Bounds.Center.Y
-            ),
-            FlowerSize,
-            FlowerSize
+        // Spawn at a world position so it starts uncollected in WorldState
+        Vector2 spawnPos = worldSpawnPosition ?? new Vector2(
+            Player.Bounds.Center.X + 80f,
+            Player.Bounds.Center.Y
+        );
+
+        Flower = new PhysicsObject(spawnPos, FlowerSize, FlowerSize);
+
+        StateMachine = new StateMachine();
+        WorldState = new WorldState(this);
+        AttachedState = new AttachedState(this, Flower);
+        DetachedState = new DetachedState(this);
+        ReturningState = new ReturningState(this);
+
+        StateMachine.ChangeState(WorldState);
+    }
+    public void TryDetach()
+    {
+        if (IsAttached && !PlayerController.IsGrounded)
+        {
+            StateMachine.ChangeState(DetachedState);
+        }
+    }
+
+    public Vector2 GetAttachPosition()
+    {
+        float direction = PlayerController.FacingRight ? -1f : 1f;
+        return new Vector2(
+            Player.Position.X + direction * HipOffset,
+            Player.Position.Y
         );
     }
 
-    public void AttachToPlayer()
+    public void Update(GameTime gameTime)
     {
-        // We'll implement this when we connect the FSM.
-    }
-
-    public void StartCollection()
-    {
-        AttachToPlayer();
-    }
-
-    public void Update()
-    {
-        // Temporary following behaviour.
-        float direction = _playerController.FacingRight ? -1f : 1f;
-
-        Flower.Rigidbody.Position = new Vector2(
-            _player.Position.X + direction * HipOffset,
-            _player.Position.Y
-        );
+        StateMachine.Update(gameTime);
     }
 
     public void Draw(SpriteBatch spriteBatch, Texture2D pixel)

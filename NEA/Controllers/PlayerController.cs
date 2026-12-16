@@ -1,11 +1,9 @@
-﻿using Microsoft.Xna.Framework;
+﻿using System;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using MonoGameLib;
 using MonoGameLibrary.Input;
 using MonoGameLibrary.Physics;
-using MonoGameLibrary;
-using System.ComponentModel.Design.Serialization;
-using MonoGameLib;
-using Gum.DataTypes.Variables;
 
 namespace NEA.Controllers;
 
@@ -20,58 +18,70 @@ public class PlayerController
     private const float TurnAcceleration = 6000f;
     private const float GroundDeceleration = 2000f;
     private const float AirDeceleration = 500f;
-    private const float JumpForce = 1200f;
+
+    // Flower vs. No-Flower movement scaling
+    private const float NoFlowerJumpForce = 850f;
+    private const float FlowerJumpForce = 1200f;
+    private const float NoFlowerSpeedMultiplier = 0.65f;
+    private readonly float _fullMaxGroundSpeed;
 
     // Jump timers
     private const float CoyoteTime = 0.075f;
     private const float JumpBufferTime = 0.08f;
 
-    private float _coyoteRemaining = 0f;
-    private float _jumpBufferRemaining = 0f;
+    private float _coyoteRemaining;
+    private float _jumpBufferRemaining;
 
     private bool _wasGrounded;
     private bool _jumpAvailable = true;
 
-    private bool _isJumping = false;
+    private bool _isJumping;
     private const float JumpCutMultiplier = 0.45f;
 
     // Dash variables
     private const float DashDuration = 0.15f;
     private const float DashSpeed = 1200f;
-    private float _dashRemaining = 0f;
-    private bool _isDashing = false;
+    private float _dashRemaining;
+    private bool _isDashing;
     private bool _dashAvailable = true;
-    private Direction _LastDir = Direction.East;
+    private Direction _lastDir = Direction.East;
 
-    
     // Game variables
-    public bool HasFlower { get; private set; } = false;
+    public bool HasFlower { get; set; }
     public bool FacingRight { get; private set; } = true;
     public bool IsDashing => _isDashing;
     public bool IsGrounded => _player.Rigidbody.IsGrounded;
+
+    public event Action OnAirDash;
 
     public PlayerController(PhysicsObject player, InputManager input)
     {
         _player = player;
         _input = input;
+
+        _fullMaxGroundSpeed = _player.Rigidbody.MaxGroundSpeed;
+        _player.Rigidbody.MaxGroundSpeed = _fullMaxGroundSpeed * NoFlowerSpeedMultiplier;
     }
+
     public void UnlockFlowerAbilities()
     {
         HasFlower = true;
         _dashAvailable = true;
+        _player.Rigidbody.MaxGroundSpeed = _fullMaxGroundSpeed;
     }
 
     public void Update(GameTime gameTime)
     {
-        float deltaTime =
-            (float)gameTime.ElapsedGameTime.TotalSeconds;
+        float deltaTime = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
-        // Count both timers down exactly once per frame.
-        _coyoteRemaining = MathHelper.Max(
-            0f, _coyoteRemaining - deltaTime);
+        // Keep speed synced to whether the flower is currently attached
+        _player.Rigidbody.MaxGroundSpeed = HasFlower
+            ? _fullMaxGroundSpeed
+            : _fullMaxGroundSpeed * NoFlowerSpeedMultiplier;
 
-        _jumpBufferRemaining = MathHelper.Max(
-            0f, _jumpBufferRemaining - deltaTime);
+        // Count both timers down once per frame
+        _coyoteRemaining = MathHelper.Max(0f, _coyoteRemaining - deltaTime);
+        _jumpBufferRemaining = MathHelper.Max(0f, _jumpBufferRemaining - deltaTime);
 
         UpdateLastDirection();
 
@@ -87,7 +97,7 @@ public class PlayerController
         {
             return;
         }
-        
+
         HandleMovement(deltaTime);
     }
 
@@ -98,14 +108,11 @@ public class PlayerController
 
         bool isGrounded = rb.IsGrounded;
 
-        // Detect when Space is pressed.
         if (keyboard.WasKeyJustPressed(Keys.Space))
         {
             _jumpBufferRemaining = JumpBufferTime;
         }
 
-        // Variable jump height:
-        // Cut upward momentum when Space is released.
         if (keyboard.WasKeyJustReleased(Keys.Space) &&
             _isJumping &&
             rb.Velocity.Y < 0 &&
@@ -119,27 +126,26 @@ public class PlayerController
             _isJumping = false;
         }
 
-        // Detect landing.
         if (isGrounded && !_wasGrounded)
         {
             _jumpAvailable = true;
             _isJumping = false;
         }
 
-        // Start coyote time when leaving the ground.
         if (!isGrounded && _wasGrounded && _jumpAvailable)
         {
             _coyoteRemaining = CoyoteTime;
         }
 
-        // Perform jump if available.
         if (_jumpBufferRemaining > 0f &&
             _jumpAvailable &&
             (isGrounded || _coyoteRemaining > 0f))
         {
+            float currentJumpForce = HasFlower ? FlowerJumpForce : NoFlowerJumpForce;
+
             rb.Velocity = new Vector2(
                 rb.Velocity.X,
-                -JumpForce
+                -currentJumpForce
             );
 
             _isJumping = true;
@@ -148,7 +154,6 @@ public class PlayerController
             _coyoteRemaining = 0f;
         }
 
-        // Remember grounded state for next frame.
         _wasGrounded = isGrounded;
     }
 
@@ -164,7 +169,7 @@ public class PlayerController
 
         if (keyboard.IsKeyDown(Keys.D))
             direction += 1f;
-        
+
         if (direction > 0)
             FacingRight = true;
         else if (direction < 0)
@@ -222,7 +227,13 @@ public class PlayerController
         _isDashing = true;
         _dashRemaining = DashDuration;
         _dashAvailable = false;
-        Vector2 dashDirection = DirectionHelper.GetVector(_LastDir);
+
+        if (!_player.Rigidbody.IsGrounded)
+        {
+            OnAirDash?.Invoke();
+        }
+
+        Vector2 dashDirection = DirectionHelper.GetVector(_lastDir);
 
         _player.Rigidbody.IgnoreSpeedLimits = true;
         _player.Rigidbody.UseGravity = false;
@@ -295,6 +306,6 @@ public class PlayerController
 
         Vector2 direction = new Vector2(x, y);
 
-        _LastDir = DirectionHelper.GetDirection(direction);
+        _lastDir = DirectionHelper.GetDirection(direction);
     }
 }
